@@ -120,12 +120,14 @@ const ChatThread = ({ id, rol, onChanged, onBack }: ChatThreadProps) => {
   const [booking, setBooking] = useState<Oferta | null>(null)
   const [confirmingDelete, setConfirmingDelete] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const scrollRef = useRef<HTMLDivElement>(null)
   const lastTypingSent = useRef(0)
   const lastId = mensajes.at(-1)?.id
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: 'end' })
+    // Scroll only the message list; scrollIntoView would also move the whole page.
+    const list = scrollRef.current
+    if (list) list.scrollTop = list.scrollHeight
   }, [lastId])
 
   const handleDraftChange = (value: string) => {
@@ -196,7 +198,7 @@ const ChatThread = ({ id, rol, onChanged, onBack }: ChatThreadProps) => {
   const escribiendo = pulso?.escribiendo ?? false
 
   return (
-    <section className="flex min-h-[740px] flex-1 flex-col bg-surface-bright">
+    <section className="flex min-h-0 flex-1 flex-col bg-surface-bright">
       <div className="flex items-center justify-between gap-3 bg-surface-container-lowest px-4 py-3.5 shadow-sm">
         <div className="flex min-w-0 items-center gap-3">
           <button
@@ -289,7 +291,11 @@ const ChatThread = ({ id, rol, onChanged, onBack }: ChatThreadProps) => {
         <ChatAgendaPanel canchaId={conversacion.cancha.id} onOffer={handleOffer} />
       )}
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-4" aria-live="polite">
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4"
+        aria-live="polite"
+      >
         {hayMas && (
           <div className="flex justify-center">
             <button
@@ -359,7 +365,6 @@ const ChatThread = ({ id, rol, onChanged, onBack }: ChatThreadProps) => {
             </p>
           </div>
         )}
-        <div ref={bottomRef} />
       </div>
 
       <form
