@@ -36,9 +36,12 @@ const ExplorarCanchasPage = () => {
 
   return (
     <main className="min-h-screen w-full bg-background">
-      <section className="relative w-full overflow-hidden bg-primary-container pb-10">
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-primary-container via-primary-container to-on-primary-fixed-variant/40" />
-        <div className="pointer-events-none absolute -top-32 left-1/2 h-[340px] w-[720px] -translate-x-1/2 rounded-full bg-secondary-container/20 blur-[110px]" />
+      <section className="relative w-full bg-primary-container pb-10">
+        {/* Clip only the decorative layers, so the barrio list can overflow the section. */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-b from-primary-container via-primary-container to-on-primary-fixed-variant/40" />
+          <div className="absolute -top-32 left-1/2 h-[340px] w-[720px] -translate-x-1/2 rounded-full bg-secondary-container/20 blur-[110px]" />
+        </div>
 
         <div className={`${containerClass} relative pt-10`}>
           <div className="mb-4 inline-flex items-center gap-1 rounded-full bg-surface-tint/25 px-4 py-1">
