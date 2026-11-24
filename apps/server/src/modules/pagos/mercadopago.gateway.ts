@@ -7,6 +7,8 @@ export interface PaymentInfo {
   id: string
   /** `approved`, `rejected`, `pending`, `in_process`, `cancelled`, `refunded`... */
   status: string
+  /** Why Mercado Pago left the payment in that status (`cc_rejected_*`, `accredited`...). */
+  statusDetail?: string
   /** The booking id sent as `external_reference` when the preference was created. */
   externalReference?: string
   transactionAmount: number
@@ -58,6 +60,7 @@ export class MercadoPagoGateway {
       return {
         id: String(payment.id),
         status: payment.status ?? 'unknown',
+        statusDetail: payment.status_detail ?? undefined,
         externalReference: payment.external_reference ?? undefined,
         transactionAmount: payment.transaction_amount ?? 0,
       }

@@ -145,27 +145,38 @@ export class PagosService {
   }
 
   /**
-   * The payment lives on the owner's account, so the owner is needed to read it. The seller id
-   * Mercado Pago sends goes first (it does not depend on the booking still existing); the booking
-   * named in our notification URL is the fallback. Neither is trusted: the payment is read with
-   * that owner's token and the booking must belong to that same owner.
+   * The payment lives on the owner's account, so the owner is needed to read it. The owner of the
+   * booking named in our notification URL goes first when their linked account is the seller
+   * Mercado Pago sends: two owners can share one account, and a lookup by seller alone could pick
+   * the wrong one. Then the seller id alone (it does not depend on the booking still existing),
+   * and the booking's owner as the fallback. None is trusted: the payment is read with that
+   * owner's token and the booking must belong to that same owner.
    */
   private async findOwnerId(request: WebhookRequest): Promise<string | undefined> {
+    const bookingOwnerId = request.reservaId
+      ? (
+          await this.prisma.reserva.findUnique({
+            where: { id: request.reservaId },
+            select: { turno: { select: { cancha: { select: { ownerId: true } } } } },
+          })
+        )?.turno.cancha.ownerId
+      : undefined
+
     if (request.sellerUserId) {
+      if (bookingOwnerId) {
+        const own = await this.prisma.mpCuenta.findFirst({
+          where: { userId: bookingOwnerId, mpUserId: request.sellerUserId },
+          select: { userId: true },
+        })
+        if (own) return own.userId
+      }
       const cuenta = await this.prisma.mpCuenta.findFirst({
         where: { mpUserId: request.sellerUserId },
         select: { userId: true },
       })
       if (cuenta) return cuenta.userId
     }
-    if (request.reservaId) {
-      const reserva = await this.prisma.reserva.findUnique({
-        where: { id: request.reservaId },
-        select: { turno: { select: { cancha: { select: { ownerId: true } } } } },
-      })
-      return reserva?.turno.cancha.ownerId
-    }
-    return undefined
+    return bookingOwnerId
   }
 
   /**
@@ -186,6 +197,11 @@ export class PagosService {
     }
 
     const payment = await this.gateway.getPayment(paymentId, ownerAccessToken)
+    if (payment?.status === 'rejected') {
+      this.logger.warn(
+        `Payment ${payment.id} was rejected by Mercado Pago: ${payment.statusDetail ?? 'no detail'}`
+      )
+    }
     if (!payment || payment.status !== 'approved' || !payment.externalReference) return 'ignored'
 
     const reserva = await this.prisma.reserva.findUnique({

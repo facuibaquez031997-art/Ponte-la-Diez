@@ -3,6 +3,7 @@ import { vi } from 'vitest'
 import {
   BadGatewayException,
   ConflictException,
+  Logger,
   NotFoundException,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -336,6 +337,17 @@ describe('PagosService.handlePaymentNotification', () => {
     }
   )
 
+  it('logs why Mercado Pago rejected a payment', async () => {
+    const { service, gateway } = build()
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined)
+    gateway.getPayment.mockResolvedValue(
+      payment({ status: 'rejected', statusDetail: 'cc_rejected_other_reason' })
+    )
+    await service.handlePaymentNotification('123456', 'o1')
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('cc_rejected_other_reason'))
+    warn.mockRestore()
+  })
+
   it('ignores a payment that Mercado Pago does not know', async () => {
     const { service, gateway, prisma } = build()
     gateway.getPayment.mockResolvedValue(null)
@@ -442,6 +454,19 @@ describe('PagosService.handleWebhook', () => {
         select: { userId: true },
       })
       expect(gateway.getPayment).toHaveBeenCalledWith('123456', 'owner-token')
+    })
+
+    it('keeps the owner of the booking when two owners share the seller account', async () => {
+      const { service, prisma, cuentas } = build()
+      prisma.mpCuenta.findFirst.mockImplementation(async (args?: object) => {
+        const { where } = args as { where: { userId?: string } }
+        // o1 owns the booking; a lookup by the seller id alone would pick the other owner.
+        return where.userId === 'o1' ? { userId: 'o1' } : { userId: 'o2' }
+      })
+      expect(
+        await service.handleWebhook(await signed({ sellerUserId: '998877', reservaId: 'r1' }))
+      ).toEqual({ result: 'confirmed' })
+      expect(cuentas.getAccessToken).toHaveBeenCalledWith('o1')
     })
 
     it('falls back to the owner of the booking named in the notification URL', async () => {
