@@ -221,6 +221,16 @@ describe('PagosService.createPreference', () => {
     expect(prisma.reserva.findUnique).not.toHaveBeenCalled()
   })
 
+  it('answers 503 without a webhook secret, so a payment is never taken that cannot be confirmed', async () => {
+    const { service, prisma, gateway } = build()
+    gateway.getWebhookSecret.mockReturnValue(undefined)
+    await expect(service.createPreference('u1', 'r1', now)).rejects.toBeInstanceOf(
+      ServiceUnavailableException
+    )
+    expect(prisma.reserva.findUnique).not.toHaveBeenCalled()
+    expect(gateway.createPreference).not.toHaveBeenCalled()
+  })
+
   it('answers 404 for an unknown booking', async () => {
     const { service, prisma } = build()
     prisma.reserva.findUnique.mockResolvedValue(null)

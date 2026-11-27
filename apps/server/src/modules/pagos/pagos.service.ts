@@ -53,6 +53,10 @@ export class PagosService {
     if (!this.gateway.isConfigured()) {
       throw new ServiceUnavailableException('Los pagos con Mercado Pago no están configurados')
     }
+    // Without the secret the webhook answers 503, so a payment taken now could never be confirmed.
+    if (!this.gateway.getWebhookSecret()) {
+      throw new ServiceUnavailableException('Los pagos con Mercado Pago no están configurados')
+    }
 
     const reserva = await this.prisma.reserva.findUnique({
       where: { id: reservaId },
