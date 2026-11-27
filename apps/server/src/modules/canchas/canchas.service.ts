@@ -33,6 +33,13 @@ export interface ComparteCon {
 /** A court of the owner, with the courts of the other entries that share its physical space. */
 export type CanchaMine = CanchaWithFotos & { comparteCon: ComparteCon[] }
 
+/** The deposit is charged as is, so it can never be more than what the hour costs. */
+const assertSenaFitsPrice = (precioHora: number, montoSena: number): void => {
+  if (montoSena > precioHora) {
+    throw new BadRequestException('La seña no puede ser mayor al precio por hora')
+  }
+}
+
 @Injectable()
 export class CanchasService {
   constructor(
@@ -40,7 +47,8 @@ export class CanchasService {
     private readonly fotos: CanchaFotosService
   ) {}
 
-  create(ownerId: string, dto: CreateCanchaDto): Promise<Cancha> {
+  async create(ownerId: string, dto: CreateCanchaDto): Promise<Cancha> {
+    assertSenaFitsPrice(dto.precioHora, dto.montoSena)
     const { comparteCon, ...data } = dto
     if (comparteCon === undefined) return this.prisma.cancha.create({ data: { ...data, ownerId } })
 
@@ -93,7 +101,9 @@ export class CanchasService {
   }
 
   async update(ownerId: string, id: string, dto: UpdateCanchaDto): Promise<Cancha> {
-    await this.assertOwner(ownerId, id)
+    const current = await this.assertOwner(ownerId, id)
+    // The deposit rule is about the pair, so a partial update is checked against the stored value.
+    assertSenaFitsPrice(dto.precioHora ?? current.precioHora, dto.montoSena ?? current.montoSena)
     const { comparteCon, ...data } = dto
     if (comparteCon === undefined && data.cantidad === undefined) {
       return this.prisma.cancha.update({ where: { id }, data })

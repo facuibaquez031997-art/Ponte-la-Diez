@@ -386,6 +386,59 @@ describe('CanchasService', () => {
     })
   })
 
+  it('refuses to create a court whose deposit is higher than the hourly price', async () => {
+    const { service, prisma } = makeService()
+    await expect(service.create('owner1', { ...dto, montoSena: 12001 })).rejects.toBeInstanceOf(
+      BadRequestException
+    )
+    expect(prisma.cancha.create).not.toHaveBeenCalled()
+  })
+
+  it('accepts a deposit equal to the hourly price', async () => {
+    const { service, prisma } = makeService()
+    await service.create('owner1', { ...dto, montoSena: 12000 })
+    expect(prisma.cancha.create).toHaveBeenCalled()
+  })
+
+  it('refuses an update that leaves the deposit above the price (lowering the price alone)', async () => {
+    const { service, prisma } = makeService()
+    prisma.cancha.findUnique.mockResolvedValue({
+      id: 'c1',
+      ownerId: 'owner1',
+      precioHora: 12000,
+      montoSena: 3000,
+    })
+    await expect(service.update('owner1', 'c1', { precioHora: 2000 })).rejects.toBeInstanceOf(
+      BadRequestException
+    )
+    expect(prisma.cancha.update).not.toHaveBeenCalled()
+  })
+
+  it('refuses an update that raises the deposit above the current price', async () => {
+    const { service, prisma } = makeService()
+    prisma.cancha.findUnique.mockResolvedValue({
+      id: 'c1',
+      ownerId: 'owner1',
+      precioHora: 12000,
+      montoSena: 3000,
+    })
+    await expect(service.update('owner1', 'c1', { montoSena: 13000 })).rejects.toBeInstanceOf(
+      BadRequestException
+    )
+  })
+
+  it('accepts an update that changes both so the deposit fits the new price', async () => {
+    const { service, prisma } = makeService()
+    prisma.cancha.findUnique.mockResolvedValue({
+      id: 'c1',
+      ownerId: 'owner1',
+      precioHora: 12000,
+      montoSena: 3000,
+    })
+    await service.update('owner1', 'c1', { precioHora: 2000, montoSena: 500 })
+    expect(prisma.cancha.update).toHaveBeenCalled()
+  })
+
   it("refuses to update another owner's court", async () => {
     const { service, prisma } = makeService()
     prisma.cancha.findUnique.mockResolvedValue({ id: 'c1', ownerId: 'other' })

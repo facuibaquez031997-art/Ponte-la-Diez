@@ -80,4 +80,12 @@ describe('localDayBounds', () => {
     expect(() => localDayBounds('2026-13-45')).toThrow()
     expect(() => localDayBounds('2026-02-30')).toThrow()
   })
+
+  it('rejects years outside a sane range, such as 0050 which Date.UTC reads as 1950', () => {
+    expect(() => localDayBounds('0050-01-01')).toThrow()
+    expect(() => localDayBounds('1999-12-31')).toThrow()
+    expect(() => localDayBounds('2101-01-01')).toThrow()
+    expect(() => localDayBounds('2000-01-01')).not.toThrow()
+    expect(() => localDayBounds('2100-12-31')).not.toThrow()
+  })
 })

@@ -5,6 +5,8 @@ import type { FranjaRow } from '../canchas/horarios.js'
 const OFFSET_MS = 3 * 3_600_000
 const DAY_MS = 86_400_000
 const SLOT_MINUTES = 60
+const MIN_YEAR = 2000
+const MAX_YEAR = 2100
 
 export const SLOT_MS = SLOT_MINUTES * 60_000
 export const WINDOW_DAYS = 14
@@ -50,7 +52,9 @@ export const localDayBounds = (fecha: string): { start: Date; end: Date } => {
   if (match) {
     const [year, month, day] = [Number(match[1]), Number(match[2]) - 1, Number(match[3])]
     const date = new Date(Date.UTC(year, month, day))
-    if (date.getUTCMonth() === month && date.getUTCDate() === day) {
+    // Date.UTC reads years 0-99 as 1900-1999, so `0050-01-01` would pass as 1950: bound the range.
+    const saneYear = year >= MIN_YEAR && year <= MAX_YEAR
+    if (saneYear && date.getUTCMonth() === month && date.getUTCDate() === day) {
       const start = new Date(date.getTime() + OFFSET_MS)
       return { start, end: new Date(start.getTime() + DAY_MS) }
     }
