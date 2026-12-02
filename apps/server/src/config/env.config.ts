@@ -12,6 +12,8 @@ import {
   validateSync,
 } from 'class-validator'
 
+const MIN_PRODUCTION_JWT_SECRET = 32
+
 export class EnvironmentVariables {
   @IsInt()
   @Min(1)
@@ -114,6 +116,11 @@ export function validateEnv(raw: Record<string, unknown>): EnvironmentVariables 
   const errors = validateSync(config, { skipMissingProperties: false })
   if (errors.length > 0) {
     throw new Error(`Variables de entorno inválidas:\n${errors.map((e) => e.toString()).join('')}`)
+  }
+  if (raw.NODE_ENV === 'production' && config.JWT_SECRET.length < MIN_PRODUCTION_JWT_SECRET) {
+    throw new Error(
+      `JWT_SECRET debe tener al menos ${MIN_PRODUCTION_JWT_SECRET} caracteres en producción (openssl rand -hex 32)`
+    )
   }
   return config
 }
